@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Runway — Remote Job Tracker</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: { extend: { fontFamily: {
+    sans: ['Inter','ui-sans-serif','system-ui','sans-serif'],
+    mono: ['"JetBrains Mono"','ui-monospace','monospace'],
+  }}},
+};
+</script>
+<style>
+  html { color-scheme: dark; }
+  body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+  .navitem[aria-selected="true"] { background:#27272acc; color:#fff; }
+  .navitem[aria-selected="true"] svg { color:#818cf8; }
+  .ring-chip { --pct:0; --col:#818cf8;
+    background: conic-gradient(var(--col) calc(var(--pct)*1%), #27272a 0); }
+  .kcard.dragging { opacity:.4; transform: rotate(1.5deg) scale(.98); }
+  .klane.dragover { outline:1px dashed #6366f1; outline-offset:-5px; background:#6366f10d; }
+  .clamp2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  ::-webkit-scrollbar { height:8px; width:8px; }
+  ::-webkit-scrollbar-thumb { background:#3f3f46; border-radius:8px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition:none!important; animation:none!important; } }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible
+    { outline:2px solid #6366f1; outline-offset:2px; }
+  select option { background:#18181b; }
+  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.7); }
+</style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen antialiased">
+
+<div class="flex min-h-screen">
+
+<!-- ============================= Sidebar ============================= -->
+<aside class="fixed bottom-0 inset-x-0 z-30 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur
+              md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:border-t-0 md:border-r md:bg-zinc-950
+              flex md:flex-col">
+  <div class="hidden md:flex items-center gap-2.5 px-4 h-16 border-b border-zinc-800/80">
+    <div class="w-8 h-8 rounded-lg bg-indigo-600 grid place-items-center font-bold text-white text-sm select-none">R</div>
+    <div>
+      <p class="font-semibold text-sm leading-none">Runway</p>
+      <p class="text-[10px] text-zinc-400 mt-0.5">remote job tracker</p>
+    </div>
+  </div>
+
+  <nav class="flex flex-1 justify-around md:justify-start md:flex-col gap-1 p-2 md:p-3" role="tablist" aria-label="Sections">
+    <button class="navitem flex flex-col md:flex-row items-center gap-1 md:gap-3 rounded-lg px-3 py-2 text-[10px] md:text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-all duration-200" role="tab" aria-selected="true" data-tab="dashboard">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      Dashboard
+    </button>
+    <button class="navitem flex flex-col md:flex-row items-center gap-1 md:gap-3 rounded-lg px-3 py-2 text-[10px] md:text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-all duration-200" role="tab" aria-selected="false" data-tab="scraper">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      Scraper
+    </button>
+    <button class="navitem flex flex-col md:flex-row items-center gap-1 md:gap-3 rounded-lg px-3 py-2 text-[10px] md:text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-all duration-200" role="tab" aria-selected="false" data-tab="tracker">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 7v10M12 7v6M16 7v8"/></svg>
+      Tracker
+    </button>
+    <button class="navitem flex flex-col md:flex-row items-center gap-1 md:gap-3 rounded-lg px-3 py-2 text-[10px] md:text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-all duration-200" role="tab" aria-selected="false" data-tab="profile">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
+      Profile
+    </button>
+    <button class="navitem flex flex-col md:flex-row items-center gap-1 md:gap-3 rounded-lg px-3 py-2 text-[10px] md:text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-all duration-200" role="tab" aria-selected="false" data-tab="analytics">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 14l4-4 3 3 5-6"/></svg>
+      Analytics
+    </button>
+  </nav>
+
+  <div class="hidden md:block p-3 border-t border-zinc-800/80">
+    <div class="flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-zinc-900 transition-all duration-200 cursor-default">
+      <div class="w-8 h-8 rounded-full bg-zinc-800 border border-zinc-700 grid place-items-center text-xs font-semibold text-indigo-400">JS</div>
+      <div class="min-w-0">
+        <p class="text-xs font-medium truncate">Job seeker</p>
+        <p class="text-[10px] text-zinc-400 truncate">local profile · no account needed</p>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- =============================== Main =============================== -->
+<main class="flex-1 min-w-0 px-4 sm:px-8 py-6 pb-24 md:pb-8 max-w-6xl mx-auto w-full">
+
+<!-- ----------------------------- Dashboard ---------------------------- -->
+<section id="tab-dashboard">
+  <header class="mb-6">
+    <h1 class="text-xl font-semibold tracking-tight">Dashboard</h1>
+    <p class="text-sm text-zinc-400 mt-0.5">Your job hunt at a glance.</p>
+  </header>
+  <div id="dash-stats" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6"></div>
+  <div class="grid lg:grid-cols-5 gap-4">
+    <div class="lg:col-span-3 bg-zinc-900 border border-zinc-800 rounded-xl p-5">
+      <div class="flex items-baseline justify-between mb-4">
+        <h2 class="text-sm font-medium">Recent activity</h2>
+        <button data-goto="tracker" class="text-xs text-indigo-400 hover:text-indigo-300 transition-colors duration-200">Open tracker →</button>
+      </div>
+      <div id="dash-recent" class="grid gap-2"></div>
+    </div>
+    <div class="lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-xl p-5">
+      <h2 class="text-sm font-medium mb-4">Pipeline</h2>
+      <div id="dash-pipeline" class="grid gap-3"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ------------------------------ Scraper ----------------------------- -->
+<section id="tab-scraper" class="hidden">
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-xl font-semibold tracking-tight">Scraper</h1>
+      <p class="text-sm text-zinc-400 mt-0.5">Live remote listings from RemoteOK, WeWorkRemotely &amp; Hacker News.</p>
+    </div>
+    <button id="btn-scrape"
+      class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg px-4 py-2 transition-all duration-200 inline-flex items-center gap-2 disabled:opacity-50">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      Scrape now
+    </button>
+  </header>
+
+  <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4 mb-5">
+    <div class="flex flex-wrap gap-3 items-end">
+      <label class="flex-1 min-w-[160px]">
+        <span class="block text-xs text-zinc-400 mb-1.5">Job title</span>
+        <input id="f-title" type="search" placeholder="e.g. backend engineer"
+          class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm placeholder-zinc-600 focus:border-indigo-500 transition-colors duration-200" />
+      </label>
+      <label class="flex-1 min-w-[140px]">
+        <span class="block text-xs text-zinc-400 mb-1.5">Company</span>
+        <input id="f-company" type="search" placeholder="e.g. Mozilla"
+          class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm placeholder-zinc-600 focus:border-indigo-500 transition-colors duration-200" />
+      </label>
+      <label>
+        <span class="block text-xs text-zinc-400 mb-1.5">Posted</span>
+        <select id="f-days" class="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm transition-colors duration-200">
+          <option value="0">Any time</option><option value="1">Last 24 h</option>
+          <option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+        </select>
+      </label>
+      <label>
+        <span class="block text-xs text-zinc-400 mb-1.5">Sort by</span>
+        <select id="f-sort" class="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm transition-colors duration-200">
+          <option value="date">Newest first</option>
+          <option value="match">Best match first</option>
+        </select>
+      </label>
+    </div>
+    <p id="scrape-status" class="text-[11px] text-zinc-400 mt-3 hidden font-mono"></p>
+  </div>
+
+  <div class="flex items-baseline justify-between mb-3">
+    <h2 class="text-sm font-medium text-zinc-300">Listings</h2>
+    <span id="jobs-count" class="text-[11px] text-zinc-500 font-mono"></span>
+  </div>
+  <div id="jobs-list" class="grid gap-2.5"></div>
+</section>
+
+<!-- ------------------------------ Tracker ----------------------------- -->
+<section id="tab-tracker" class="hidden">
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-xl font-semibold tracking-tight">Tracker</h1>
+      <p class="text-sm text-zinc-400 mt-0.5">Drag cards between lanes, or use the status menu on each card.</p>
+    </div>
+    <button id="btn-add-job" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg px-4 py-2 transition-all duration-200">+ Add job</button>
+  </header>
+  <div id="kanban" class="flex gap-3 overflow-x-auto pb-4 items-start"></div>
+</section>
+
+<!-- ------------------------------ Profile ----------------------------- -->
+<section id="tab-profile" class="hidden max-w-3xl">
+  <header class="mb-6">
+    <h1 class="text-xl font-semibold tracking-tight">Profile</h1>
+    <p class="text-sm text-zinc-400 mt-0.5">Your resume powers the match score on every listing.</p>
+  </header>
+  <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-6">
+    <p class="text-sm text-zinc-400 mb-4 leading-relaxed">Paste your resume text or core skills below. Each scraped
+      listing gets a <span class="font-mono text-[11px] bg-zinc-800 text-zinc-300 px-1.5 py-0.5 rounded">match %</span>
+      — the share of that job's distinctive keywords your resume covers, weighted so rare skills count more than
+      filler words. Everything runs locally; nothing leaves your machine.</p>
+    <textarea id="resume-text" rows="14" placeholder="Paste resume text or skills, e.g.&#10;Python, FastAPI, PostgreSQL, Docker, CI/CD, React, TypeScript…"
+      class="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-sm font-mono leading-relaxed placeholder-zinc-600 focus:border-indigo-500 transition-colors duration-200"></textarea>
+    <div class="flex items-center gap-3 mt-4">
+      <button id="btn-save-resume" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg px-5 py-2 transition-all duration-200">Save resume</button>
+      <span id="resume-meta" class="text-[11px] text-zinc-500 font-mono"></span>
+    </div>
+  </div>
+</section>
+
+<!-- ----------------------------- Analytics ---------------------------- -->
+<section id="tab-analytics" class="hidden">
+  <header class="mb-6">
+    <h1 class="text-xl font-semibold tracking-tight">Analytics</h1>
+    <p class="text-sm text-zinc-400 mt-0.5">How your applications are converting.</p>
+  </header>
+  <div class="grid sm:grid-cols-3 gap-3 mb-5" id="stat-tiles"></div>
+  <div class="grid lg:grid-cols-5 gap-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-5 lg:col-span-3">
+      <h3 class="text-sm font-medium mb-4">Applications sent over time</h3>
+      <div class="h-64"><canvas id="chart-timeline"></canvas></div>
+    </div>
+    <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-5 lg:col-span-2">
+      <h3 class="text-sm font-medium mb-4">Pipeline by status</h3>
+      <div class="h-64"><canvas id="chart-status"></canvas></div>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+
+<!-- ========================== Add/Edit modal ========================= -->
+<div id="modal" class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm grid place-items-center p-4">
+  <div class="bg-zinc-900 rounded-xl border border-zinc-800 w-full max-w-lg p-6 max-h-[92vh] overflow-y-auto shadow-2xl shadow-black/50">
+    <h3 id="modal-title" class="font-semibold text-base mb-5">Add job</h3>
+    <div class="grid gap-3.5">
+      <label><span class="block text-xs text-zinc-400 mb-1.5">Job title *</span>
+        <input id="m-title" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:border-indigo-500 transition-colors duration-200" /></label>
+      <div class="grid sm:grid-cols-2 gap-3.5">
+        <label><span class="block text-xs text-zinc-400 mb-1.5">Company</span>
+          <input id="m-company" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:border-indigo-500 transition-colors duration-200" /></label>
+        <label><span class="block text-xs text-zinc-400 mb-1.5">Salary range</span>
+          <input id="m-salary" placeholder="$90k – $120k" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm placeholder-zinc-600 focus:border-indigo-500 transition-colors duration-200" /></label>
+      </div>
+      <label><span class="block text-xs text-zinc-400 mb-1.5">Job URL</span>
+        <input id="m-url" type="url" placeholder="https://…" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm placeholder-zinc-600 focus:border-indigo-500 transition-colors duration-200" /></label>
+      <div class="grid sm:grid-cols-2 gap-3.5">
+        <label><span class="block text-xs text-zinc-400 mb-1.5">Status</span>
+          <select id="m-status" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm transition-colors duration-200"></select></label>
+        <label><span class="block text-xs text-zinc-400 mb-1.5">Date applied</span>
+          <input id="m-date" type="date" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm transition-colors duration-200" /></label>
+      </div>
+      <label><span class="block text-xs text-zinc-400 mb-1.5">Notes</span>
+        <textarea id="m-notes" rows="3" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:border-indigo-500 transition-colors duration-200"></textarea></label>
+    </div>
+    <div class="flex items-center gap-3 mt-6">
+      <button id="m-save" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg px-5 py-2 transition-all duration-200">Save job</button>
+      <button id="m-cancel" class="text-sm text-zinc-400 hover:text-zinc-100 px-3 py-2 transition-colors duration-200">Cancel</button>
+      <button id="m-delete" class="hidden ml-auto text-sm text-rose-400 hover:text-rose-300 px-2 py-2 transition-colors duration-200">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="fixed bottom-20 md:bottom-4 right-4 z-50 grid gap-2" aria-live="polite"></div>
+
+<script>
+/* ============================== helpers ============================== */
+const $ = (sel) => document.querySelector(sel);
+const STATUS_COLORS = {
+  'To Apply':'#fbbf24','Applied':'#818cf8','Interviewing':'#a78bfa',
+  'Offer':'#34d399','Rejected':'#fb7185' };
+let STATUSES = ['To Apply','Applied','Interviewing','Offer','Rejected'];
+const esc = (s) => (s ?? '').toString()
+  .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+  .replaceAll('"','&quot;').replaceAll("'",'&#39;');
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' }, ...opts });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail || detail; } catch {}
+    throw new Error(detail);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+function toast(msg, kind = 'ok') {
+  const el = document.createElement('div');
+  el.className = `px-4 py-2.5 rounded-lg text-sm font-medium shadow-xl shadow-black/40 border
+    ${kind === 'err' ? 'bg-rose-950 text-rose-200 border-rose-900'
+                     : 'bg-zinc-900 text-zinc-100 border-zinc-700'}`;
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3400);
+}
+
+const fmtDate = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day:'numeric', month:'short' });
+};
+
+const logoSquare = (company, size = 'w-10 h-10 text-sm') => `
+  <div class="${size} shrink-0 rounded-lg bg-zinc-800 border border-zinc-700/60 grid place-items-center font-semibold text-zinc-400 select-none" aria-hidden="true">
+    ${esc((company || '?').trim().charAt(0).toUpperCase() || '?')}
+  </div>`;
+
+/* ================================ tabs ================================ */
+const TABS = ['dashboard','scraper','tracker','profile','analytics'];
+function switchTab(name) {
+  document.querySelectorAll('.navitem').forEach((b) =>
+    b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'));
+  TABS.forEach((t) => $(`#tab-${t}`).classList.toggle('hidden', t !== name));
+  if (name === 'dashboard') loadDashboard();
+  if (name === 'analytics') loadAnalytics();
+  if (name === 'tracker') loadTracker();
+}
+document.querySelectorAll('.navitem').forEach((btn) =>
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+document.body.addEventListener('click', (ev) => {
+  const link = ev.target.closest('[data-goto]');
+  if (link) { ev.preventDefault(); switchTab(link.dataset.goto); }
+});
+
+/* ============================== dashboard ============================= */
+async function loadDashboard() {
+  try {
+    const [a, t, j] = await Promise.all([
+      api('/api/analytics'), api('/api/tracker'), api('/api/jobs'),
+    ]);
+    const tracked = t.jobs.length;
+    $('#dash-stats').innerHTML = [
+      ['Tracked jobs', tracked, 'in your pipeline'],
+      ['Applications sent', a.applied_total, 'moved past “To Apply”'],
+      ['Interview rate', `${a.conversion_rate}%`, `${a.reached_interview} reached interviews`],
+      ['Scraped listings', j.jobs.length >= 500 ? '500+' : j.jobs.length, 'in the job board'],
+    ].map(([label, value, sub]) => `
+      <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+        <p class="text-xs text-zinc-400">${label}</p>
+        <p class="text-2xl font-semibold tracking-tight mt-1">${value}</p>
+        <p class="text-[11px] text-zinc-500 mt-0.5">${sub}</p>
+      </div>`).join('');
+
+    const recent = [...t.jobs].slice(0, 5);
+    $('#dash-recent').innerHTML = recent.length ? recent.map((r) => `
+      <div class="flex items-center gap-3 rounded-lg border border-zinc-800/80 bg-zinc-950/40 px-3 py-2.5">
+        ${logoSquare(r.company, 'w-8 h-8 text-xs')}
+        <div class="min-w-0 flex-1">
+          <p class="text-[13px] font-medium truncate">${esc(r.title)}</p>
+          <p class="text-[11px] text-zinc-500 truncate">${esc(r.company || '—')}${r.date_applied ? ` · applied ${esc(r.date_applied)}` : ''}</p>
+        </div>
+        <span class="text-[10px] font-medium px-2 py-1 rounded-md whitespace-nowrap"
+          style="color:${STATUS_COLORS[r.status]};background:${STATUS_COLORS[r.status]}1a">${r.status}</span>
+      </div>`).join('')
+    : `<div class="text-center py-8">
+        <p class="text-sm font-medium">Nothing tracked yet</p>
+        <p class="text-xs text-zinc-500 mt-1">Save a listing from the <button data-goto="scraper" class="text-indigo-400 hover:text-indigo-300">scraper</button> or <button data-goto="tracker" class="text-indigo-400 hover:text-indigo-300">add one manually</button>.</p>
+      </div>`;
+
+    const max = Math.max(1, ...Object.values(a.status_counts));
+    $('#dash-pipeline').innerHTML = Object.entries(a.status_counts).map(([s, c]) => `
+      <div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-zinc-400">${s}</span><span class="font-mono text-zinc-500">${c}</span>
+        </div>
+        <div class="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+          <div class="h-full rounded-full transition-all duration-500" style="width:${(c / max) * 100}%;background:${STATUS_COLORS[s]}"></div>
+        </div>
+      </div>`).join('');
+  } catch (e) { toast(`Could not load dashboard: ${e.message}`, 'err'); }
+}
+
+/* ============================== scraper =============================== */
+function scoreColor(p) { return p >= 65 ? '#34d399' : p >= 35 ? '#fbbf24' : '#fb7185'; }
+
+function jobCard(j) {
+  const ring = j.match_score == null ? `
+    <button data-goto="profile" class="shrink-0 w-11 h-11 rounded-full border border-dashed border-zinc-700 grid place-items-center text-[8px] text-zinc-500 leading-tight hover:border-indigo-500 hover:text-indigo-400 transition-colors duration-200" title="Add your resume to unlock match scores">add<br>resume</button>`
+  : `
+    <div class="ring-chip shrink-0 w-11 h-11 rounded-full grid place-items-center" style="--pct:${j.match_score};--col:${scoreColor(j.match_score)}" title="Resume match score">
+      <span class="w-8 h-8 rounded-full bg-zinc-900 grid place-items-center font-mono text-[10px] font-semibold">${j.match_score}</span>
+    </div>`;
+  const tags = (j.tags || []).slice(0, 5).map((t) =>
+    `<span class="text-[10px] bg-zinc-800/80 border border-zinc-700/50 rounded-md px-1.5 py-0.5 text-zinc-400">${esc(t)}</span>`).join('');
+  return `
+  <article class="group bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex gap-3.5 items-start transition-all duration-200 hover:border-zinc-700 hover:-translate-y-0.5">
+    ${logoSquare(j.company)}
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-baseline gap-x-2">
+        <h3 class="text-sm font-medium">${esc(j.title)}</h3>
+        ${j.company ? `<span class="text-xs text-zinc-400">${esc(j.company)}</span>` : ''}
+      </div>
+      <p class="text-[10px] font-mono text-zinc-500 mt-0.5">
+        ${esc(j.source)}${j.date_posted ? ` · ${fmtDate(j.date_posted)}` : ''}${j.salary ? ` · ${esc(j.salary)}` : ''}
+      </p>
+      ${j.description ? `<p class="text-xs text-zinc-400 mt-1.5 clamp2 leading-relaxed">${esc(j.description.slice(0, 300))}</p>` : ''}
+      ${tags ? `<div class="flex flex-wrap gap-1.5 mt-2">${tags}</div>` : ''}
+    </div>
+    <div class="shrink-0 flex flex-col gap-2 items-center">
+      ${ring}
+      <button data-track="${j.id}" class="text-xs font-medium bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-lg px-3 py-1.5 hover:bg-indigo-600 hover:border-indigo-600 hover:text-white transition-all duration-200 whitespace-nowrap">Track</button>
+      ${j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener" class="text-[11px] text-indigo-400 hover:text-indigo-300 transition-colors duration-200">Listing ↗</a>` : ''}
+    </div>
+  </article>`;
+}
+
+const skeletonCards = (n = 5) => Array.from({ length: n }, () => `
+  <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex gap-3.5 animate-pulse">
+    <div class="w-10 h-10 rounded-lg bg-zinc-800 shrink-0"></div>
+    <div class="flex-1 space-y-2.5 py-0.5">
+      <div class="h-3 bg-zinc-800 rounded w-2/5"></div>
+      <div class="h-2 bg-zinc-800 rounded w-1/4"></div>
+      <div class="h-2 bg-zinc-800 rounded w-4/5"></div>
+    </div>
+    <div class="w-11 h-11 rounded-full bg-zinc-800 shrink-0"></div>
+  </div>`).join('');
+
+async function loadJobs() {
+  const params = new URLSearchParams({
+    q: $('#f-title').value.trim(),
+    company: $('#f-company').value.trim(),
+    posted_within_days: $('#f-days').value,
+    sort: $('#f-sort').value,
+  });
+  const list = $('#jobs-list');
+  try {
+    const data = await api(`/api/jobs?${params}`);
+    $('#jobs-count').textContent = `${data.jobs.length} listings`;
+    if (!data.jobs.length) {
+      list.innerHTML = `
+        <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-10 text-center">
+          <p class="text-sm font-medium">No listings yet</p>
+          <p class="text-xs text-zinc-500 mt-1">Press <strong class="text-zinc-300">Scrape now</strong> to pull fresh remote jobs from RemoteOK, WeWorkRemotely and Hacker News.</p>
+        </div>`;
+      return;
+    }
+    list.innerHTML = data.jobs.map(jobCard).join('');
+  } catch (e) { toast(`Could not load jobs: ${e.message}`, 'err'); }
+}
+
+$('#jobs-list').addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-track]');
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/tracker/from-job/${btn.dataset.track}`, { method: 'POST' });
+    toast(r.already_tracked ? 'Already in your tracker' : `Saved to "To Apply": ${r.title}`);
+  } catch (e) { toast(e.message, 'err'); }
+  btn.disabled = false;
+});
+
+['#f-title', '#f-company'].forEach((sel) => {
+  let t; $(sel).addEventListener('input', () => { clearTimeout(t); t = setTimeout(loadJobs, 350); });
+});
+['#f-days', '#f-sort'].forEach((sel) => $(sel).addEventListener('change', loadJobs));
+
+$('#btn-scrape').addEventListener('click', async () => {
+  const btn = $('#btn-scrape'), status = $('#scrape-status');
+  btn.disabled = true;
+  $('#jobs-list').innerHTML = skeletonCards();          // pulsing skeleton loaders
+  status.classList.remove('hidden'); status.textContent = 'Scraping public feeds…';
+  try {
+    const r = await api('/api/scrape', { method: 'POST' });
+    status.textContent = Object.entries(r.sources).map(([k, v]) => `${k}: ${v}`).join('   ·   ');
+    toast(`Scrape finished — ${r.added} new jobs (${r.total} total)`);
+  } catch (e) { status.textContent = ''; toast(`Scrape failed: ${e.message}`, 'err'); }
+  await loadJobs();
+  btn.disabled = false;
+});
+
+/* =============================== tracker ============================== */
+let trackedCache = [];
+
+function kanbanCard(j) {
+  const col = STATUS_COLORS[j.status] || '#71717a';
+  return `
+  <div class="kcard bg-zinc-900 border border-zinc-800 rounded-xl p-3 cursor-grab active:cursor-grabbing transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-700"
+       draggable="true" data-id="${j.id}">
+    <div class="flex items-start gap-2">
+      <p class="text-[13px] font-medium leading-snug flex-1">${esc(j.title)}</p>
+      <button data-edit="${j.id}" class="text-zinc-500 hover:text-zinc-200 shrink-0 transition-colors duration-200" title="Edit" aria-label="Edit ${esc(j.title)}">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
+    </div>
+    ${j.company ? `<p class="text-[11px] text-zinc-400 mt-0.5">${esc(j.company)}</p>` : ''}
+    <div class="flex flex-wrap gap-1.5 mt-2">
+      ${j.salary_range ? `<span class="text-[10px] font-mono bg-zinc-800/80 border border-zinc-700/50 text-zinc-300 rounded-md px-1.5 py-0.5">${esc(j.salary_range)}</span>` : ''}
+      ${j.date_applied ? `<span class="text-[10px] font-mono bg-zinc-800/80 border border-zinc-700/50 text-zinc-400 rounded-md px-1.5 py-0.5">applied ${esc(j.date_applied)}</span>` : ''}
+      ${j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener" class="text-[10px] text-indigo-400 hover:text-indigo-300 px-0.5 py-0.5 transition-colors duration-200">listing ↗</a>` : ''}
+    </div>
+    <select data-move="${j.id}" aria-label="Move to status"
+      class="mt-2.5 w-full text-[11px] bg-zinc-950 border border-zinc-800 rounded-md px-1.5 py-1 text-zinc-300 transition-colors duration-200"
+      style="border-left:2px solid ${col}">
+      ${STATUSES.map((s) => `<option ${s === j.status ? 'selected' : ''}>${s}</option>`).join('')}
+    </select>
+  </div>`;
+}
+
+function renderKanban() {
+  const board = $('#kanban');
+  board.innerHTML = STATUSES.map((s) => {
+    const items = trackedCache.filter((j) => j.status === s);
+    return `
+    <div class="klane bg-zinc-900/50 border border-zinc-800 rounded-xl w-64 shrink-0 transition-all duration-200" data-status="${s}">
+      <div class="px-3 py-2.5 flex items-center gap-2 border-b border-zinc-800/80">
+        <span class="w-1.5 h-1.5 rounded-full" style="background:${STATUS_COLORS[s]}"></span>
+        <span class="text-xs font-medium text-zinc-300">${s}</span>
+        <span class="ml-auto font-mono text-[10px] text-zinc-500 bg-zinc-800/80 rounded-md px-1.5 py-0.5">${items.length}</span>
+      </div>
+      <div class="p-2 grid gap-2 min-h-[72px]">
+        ${items.map(kanbanCard).join('') ||
+          `<p class="text-[11px] text-zinc-600 text-center py-5">Drop a job here</p>`}
+      </div>
+    </div>`;
+  }).join('');
+  wireDnD();
+}
+
+async function loadTracker() {
+  try {
+    const data = await api('/api/tracker');
+    STATUSES = data.statuses;
+    trackedCache = data.jobs;
+    renderKanban();
+  } catch (e) { toast(`Could not load tracker: ${e.message}`, 'err'); }
+}
+
+async function moveJob(id, status) {
+  try {
+    const updated = await api(`/api/tracker/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+    trackedCache = trackedCache.map((j) => (j.id === updated.id ? updated : j));
+    renderKanban();
+  } catch (e) { toast(e.message, 'err'); loadTracker(); }
+}
+
+function wireDnD() {
+  let draggedId = null;
+  document.querySelectorAll('.kcard').forEach((card) => {
+    card.addEventListener('dragstart', (e) => {
+      draggedId = card.dataset.id; card.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    card.addEventListener('dragend', () => card.classList.remove('dragging'));
+  });
+  document.querySelectorAll('.klane').forEach((lane) => {
+    lane.addEventListener('dragover', (e) => { e.preventDefault(); lane.classList.add('dragover'); });
+    lane.addEventListener('dragleave', () => lane.classList.remove('dragover'));
+    lane.addEventListener('drop', (e) => {
+      e.preventDefault(); lane.classList.remove('dragover');
+      if (draggedId) moveJob(Number(draggedId), lane.dataset.status);
+    });
+  });
+}
+
+$('#kanban').addEventListener('change', (ev) => {
+  const sel = ev.target.closest('[data-move]');
+  if (sel) moveJob(Number(sel.dataset.move), sel.value);
+});
+$('#kanban').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-edit]');
+  if (btn) openModal(trackedCache.find((j) => j.id === Number(btn.dataset.edit)));
+});
+
+/* =============================== modal ================================ */
+let editingId = null;
+function openModal(job = null) {
+  editingId = job ? job.id : null;
+  $('#modal-title').textContent = job ? 'Edit job' : 'Add job';
+  $('#m-status').innerHTML = STATUSES.map((s) => `<option>${s}</option>`).join('');
+  $('#m-title').value = job?.title || '';
+  $('#m-company').value = job?.company || '';
+  $('#m-salary').value = job?.salary_range || '';
+  $('#m-url').value = job?.url || '';
+  $('#m-status').value = job?.status || 'To Apply';
+  $('#m-date').value = job?.date_applied || '';
+  $('#m-notes').value = job?.notes || '';
+  $('#m-delete').classList.toggle('hidden', !job);
+  $('#modal').classList.remove('hidden');
+  $('#m-title').focus();
+}
+function closeModal() { $('#modal').classList.add('hidden'); }
+
+$('#btn-add-job').addEventListener('click', () => openModal());
+$('#m-cancel').addEventListener('click', closeModal);
+$('#modal').addEventListener('click', (e) => { if (e.target === $('#modal')) closeModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+$('#m-save').addEventListener('click', async () => {
+  const payload = {
+    title: $('#m-title').value.trim(),
+    company: $('#m-company').value.trim(),
+    salary_range: $('#m-salary').value.trim(),
+    url: $('#m-url').value.trim(),
+    status: $('#m-status').value,
+    date_applied: $('#m-date').value,
+    notes: $('#m-notes').value.trim(),
+  };
+  if (!payload.title) { toast('Job title is required', 'err'); return; }
+  try {
+    if (editingId) await api(`/api/tracker/${editingId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+    else await api('/api/tracker', { method: 'POST', body: JSON.stringify(payload) });
+    closeModal(); loadTracker();
+    toast(editingId ? 'Job updated' : 'Job added to tracker');
+  } catch (e) { toast(e.message, 'err'); }
+});
+
+$('#m-delete').addEventListener('click', async () => {
+  if (!editingId || !confirm('Delete this job from the tracker?')) return;
+  try { await api(`/api/tracker/${editingId}`, { method: 'DELETE' }); closeModal(); loadTracker(); toast('Job deleted'); }
+  catch (e) { toast(e.message, 'err'); }
+});
+
+/* =============================== profile ============================== */
+async function loadProfile() {
+  try {
+    const p = await api('/api/profile');
+    $('#resume-text').value = p.resume_text || '';
+    if (p.resume_text) $('#resume-meta').textContent = `${p.resume_text.trim().split(/\s+/).length} words on file`;
+  } catch { /* fresh database — nothing saved yet */ }
+}
+$('#btn-save-resume').addEventListener('click', async () => {
+  try {
+    const p = await api('/api/profile', { method: 'PUT',
+      body: JSON.stringify({ resume_text: $('#resume-text').value }) });
+    $('#resume-meta').textContent = p.resume_text.trim()
+      ? `${p.resume_text.trim().split(/\s+/).length} words on file` : 'cleared';
+    toast('Resume saved — match scores updated');
+    loadJobs();
+  } catch (e) { toast(e.message, 'err'); }
+});
+
+/* ============================== analytics ============================= */
+let chartTimeline = null, chartStatus = null;
+Chart.defaults.font.family = 'Inter, ui-sans-serif, system-ui, sans-serif';
+Chart.defaults.color = '#a1a1aa';
+Chart.defaults.borderColor = '#27272a';
+
+async function loadAnalytics() {
+  try {
+    const a = await api('/api/analytics');
+    $('#stat-tiles').innerHTML = [
+      ['Applications sent', a.applied_total, 'jobs moved past “To Apply”'],
+      ['Interview conversion', `${a.conversion_rate}%`, `${a.reached_interview} of ${a.applied_total} reached interviews`],
+      ['Offers', a.offers, 'keep going'],
+    ].map(([label, value, sub]) => `
+      <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-5">
+        <p class="text-xs text-zinc-400">${label}</p>
+        <p class="text-3xl font-semibold tracking-tight mt-1">${value}</p>
+        <p class="text-[11px] text-zinc-500 mt-1">${sub}</p>
+      </div>`).join('');
+
+    const labels = a.timeline.map((t) => t.date);
+    const counts = a.timeline.map((t) => t.count);
+    const ctx = $('#chart-timeline').getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 260);   // soft indigo gradient fill
+    grad.addColorStop(0, 'rgba(99,102,241,0.35)');
+    grad.addColorStop(1, 'rgba(99,102,241,0.02)');
+    chartTimeline?.destroy();
+    chartTimeline = new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets: [{
+        label: 'Applications', data: counts,
+        borderColor: '#818cf8', backgroundColor: grad, fill: true,
+        tension: 0.35, borderWidth: 2,
+        pointRadius: 3, pointBackgroundColor: '#818cf8', pointBorderColor: '#18181b', pointBorderWidth: 2,
+      }]},
+      options: { maintainAspectRatio: false,
+        plugins: { legend: { display: false },
+          tooltip: { backgroundColor: '#18181b', borderColor: '#3f3f46', borderWidth: 1,
+                     titleColor: '#f4f4f5', bodyColor: '#a1a1aa', padding: 10, cornerRadius: 8 } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#27272a' } },
+                  x: { grid: { display: false } } } },
+    });
+
+    const sc = a.status_counts;
+    chartStatus?.destroy();
+    chartStatus = new Chart($('#chart-status'), {
+      type: 'doughnut',
+      data: { labels: Object.keys(sc), datasets: [{ data: Object.values(sc),
+        backgroundColor: Object.keys(sc).map((s) => STATUS_COLORS[s]),
+        borderWidth: 2, borderColor: '#18181b', hoverOffset: 6 }] },
+      options: { maintainAspectRatio: false, cutout: '68%',
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 8, boxHeight: 8, padding: 14, usePointStyle: true } },
+          tooltip: { backgroundColor: '#18181b', borderColor: '#3f3f46', borderWidth: 1,
+                     titleColor: '#f4f4f5', bodyColor: '#a1a1aa', padding: 10, cornerRadius: 8 } } },
+    });
+  } catch (e) { toast(`Could not load analytics: ${e.message}`, 'err'); }
+}
+
+/* ================================ boot ================================ */
+loadJobs();
+loadProfile();
+loadDashboard();
+</script>
+</body>
+</html>
